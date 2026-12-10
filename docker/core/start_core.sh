@@ -14,7 +14,12 @@ if [[ -n "${MIOS_NONRT_CPUS:-}" ]]; then
 fi
 wait_for_ports "${MIOS_STARTUP_WAIT_SECONDS:-0}" "${MONGO_PORT:-27017}"
 
+ros_namespace="${MIOS_ROS_NAMESPACE:-miosl/nuc3}"
+ros_namespace="/${ros_namespace#/}"
+ros_namespace="${ros_namespace%/}"
+
 exec /opt/mios/install/bin/mios_ros2_core_runtime --ros-args \
+  -r "__ns:=${ros_namespace}" \
   -p "robot_ip:=${ROBOT_IP:-192.168.4.100}" \
   -p "database_name:=${MONGO_DB_NAME:-mios}" \
   -p "database_port:=${MONGO_PORT:-27017}" \

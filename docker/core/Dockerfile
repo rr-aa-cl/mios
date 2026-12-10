@@ -15,7 +15,7 @@
 
 # Core imports only the Control image's published ROS transport artifacts. It
 # does not inherit the hardware image filesystem or its FCI/libfranka runtime.
-ARG MIOS_CONTROL_IMAGE=janine86/ros2-control:abcdefghijlatest
+ARG MIOS_CONTROL_IMAGE=janine86/ros2-control:latest
 FROM ${MIOS_CONTROL_IMAGE} AS control_artifacts
 
 ###############################################################################
@@ -97,6 +97,7 @@ ARG MIOS_CORE_CONTRACT_VERSION=0.1.0
 LABEL org.opencontainers.image.title="mios-ros2-core" \
       io.mios.core-contract.version="${MIOS_CORE_CONTRACT_VERSION}"
 ENV DEBIAN_FRONTEND=noninteractive
+ENV RCUTILS_CONSOLE_OUTPUT_FORMAT="[{date_time_with_ms}] [{severity}] [{name}]: {message}"
 WORKDIR /ws
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

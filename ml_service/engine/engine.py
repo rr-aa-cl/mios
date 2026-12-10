@@ -771,9 +771,12 @@ class Engine:
     def _wait_for_task(self, agent: str, task_uuid: str, *, trial=None) -> (bool, TaskResult):
         task_result = TaskResult()
         logger.debug("Waiting for Core task %s on agent %s.", task_uuid, agent)
-        response = wait_for_task(agent, task_uuid, port=self.mios_port,
-                                 open_timeout=2, close_timeout=0.2,
-                                 cancel_event=self.stop_requested)
+        for _ in range(3):
+            response = wait_for_task(agent, task_uuid, port=self.mios_port,
+                                    open_timeout=2, close_timeout=0.2,
+                                    cancel_event=self.stop_requested)
+            if response is not None:
+                break
         # logger.debug("Engine._wait_for_task.response: " + str(response))
         if response is None and self._running():
             logger.error(

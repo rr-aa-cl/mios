@@ -50,8 +50,11 @@ class Ros2RobotParameterClient {
     CompletionCallback completion;
   };
 
-  static std::string service_name(const std::string& service_namespace,
-                                  const std::string& leaf);
+  static std::string service_name(
+    const rclcpp::Node& node,
+    const std::string& service_namespace,
+    const std::string& leaf);
+                                  
   bool all_services_ready() const;
   void complete(const std::shared_ptr<ApplyOperation>& operation,
                 RobotParameterOperationResult result) const;

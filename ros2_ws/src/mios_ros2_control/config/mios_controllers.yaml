@@ -1,4 +1,4 @@
-controller_manager:
+/**/controller_manager:
   ros__parameters:
     update_rate: 1000
     # ros2_control >= 4.47.0: Franka's blocking read supplies the 1 kHz clock.
@@ -47,7 +47,7 @@ controller_manager:
     mios_cartesian_pose_controller:
       type: mios_ros2_control/MiosCartesianPoseController
 
-mios_robot_model_broadcaster:
+/**/mios_robot_model_broadcaster:
   ros__parameters:
     # This controller claims only read-only semantic state interfaces and
     # publishes the model to the non-real-time MIOS runtime. It cannot move
@@ -55,7 +55,7 @@ mios_robot_model_broadcaster:
     robot_type: fr3
     arm_prefix: ""
 
-mios_effort_controller:
+/**/mios_effort_controller:
   ros__parameters:
     arm_id: fr3
     joints:
@@ -196,7 +196,7 @@ mios_effort_controller:
 # A minimal transport-free controller used solely to diagnose real-time FCI
 # behavior. It claims only effort interfaces and writes exactly zero external
 # torque. It is gated off by default and is not used by MIOS tasks.
-mios_zero_effort_diagnostic_controller:
+/**/mios_zero_effort_diagnostic_controller:
   ros__parameters:
     joints:
       - fr3_joint1
@@ -215,7 +215,7 @@ mios_zero_effort_diagnostic_controller:
 # and applies only the bounded local spring/damper below. It stays locked until
 # a supervised, non-zero-torque commissioning test explicitly enables
 # allow_effort_activation on this controller.
-mios_effort_hold_controller:
+/**/mios_effort_hold_controller:
   ros__parameters:
     arm_id: fr3
     joints:
@@ -264,7 +264,7 @@ mios_effort_hold_controller:
     joint_wall_damping: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     joint_wall_max_torque: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
-mios_joint_velocity_controller:
+/**/mios_joint_velocity_controller:
   ros__parameters:
     joints:
       - fr3_joint1
@@ -292,7 +292,7 @@ mios_joint_velocity_controller:
     allow_velocity_activation: false
     allow_runtime_joint_velocity_commands: false
 
-mios_cartesian_velocity_controller:
+/**/mios_cartesian_velocity_controller:
   ros__parameters:
     joints:
       - fr3_joint1
@@ -323,7 +323,7 @@ mios_cartesian_velocity_controller:
     allow_cartesian_velocity_activation: false
     allow_runtime_cartesian_velocity_commands: false
 
-mios_joint_position_controller:
+/**/mios_joint_position_controller:
   ros__parameters:
     joints:
       - fr3_joint1
@@ -359,7 +359,7 @@ mios_joint_position_controller:
 # loaded by the standard bridge launch; an automatic job must explicitly load
 # this named controller.  Keeping it separate makes the ordinary no-target
 # hold controller incapable of accepting a trajectory by configuration.
-mios_automatic_joint_position_controller:
+/**/mios_automatic_joint_position_controller:
   ros__parameters:
     # Read the safety state directly from franka_hardware.  This avoids a
     # second full 1 kHz RobotState deserialization in controller_manager.
@@ -379,7 +379,7 @@ mios_automatic_joint_position_controller:
     allow_position_activation: true
     allow_runtime_joint_position_commands: true
 
-mios_cartesian_pose_controller:
+/**/mios_cartesian_pose_controller:
   ros__parameters:
     joints:
       - fr3_joint1

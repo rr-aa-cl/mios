@@ -11,30 +11,56 @@
 namespace mios_ros2_runtime {
 namespace {
 
-std::string absolute_name(std::string name) {
-  if (name.empty()) {
-    throw std::invalid_argument("Controller and controller-manager names must not be empty.");
+  std::string absolute_name(std::string name) {
+    if (name.empty()) {
+      throw std::invalid_argument("Controller and controller-manager names must not be empty.");
+    }
+    if (name.front() != '/') name.insert(name.begin(), '/');
+    while (name.size() > 1 && name.back() == '/') name.pop_back();
+    return name;
   }
-  if (name.front() != '/') name.insert(name.begin(), '/');
-  while (name.size() > 1 && name.back() == '/') name.pop_back();
-  return name;
-}
 
-template <typename Service>
-typename Service::Response::SharedPtr request(
-    const typename rclcpp::Client<Service>::SharedPtr& client,
-    const typename Service::Request::SharedPtr& message,
-    const std::chrono::milliseconds timeout) {
-  if (!client->wait_for_service(timeout)) {
-    throw std::runtime_error(std::string("ROS service unavailable: ") + client->get_service_name());
+  template <typename Service>
+  typename Service::Response::SharedPtr request(
+      const typename rclcpp::Client<Service>::SharedPtr& client,
+      const typename Service::Request::SharedPtr& message,
+      const std::chrono::milliseconds timeout) {
+    if (!client->wait_for_service(timeout)) {
+      throw std::runtime_error(std::string("ROS service unavailable: ") + client->get_service_name());
+    }
+    auto response = client->async_send_request(message);
+    if (response.wait_for(timeout) != std::future_status::ready) {
+      client->remove_pending_request(response.request_id);
+      throw std::runtime_error(std::string("ROS service timed out: ") + client->get_service_name());
+    }
+    return response.get();
   }
-  auto response = client->async_send_request(message);
-  if (response.wait_for(timeout) != std::future_status::ready) {
-    client->remove_pending_request(response.request_id);
-    throw std::runtime_error(std::string("ROS service timed out: ") + client->get_service_name());
+
+  std::string resolve_relative_name(
+      const rclcpp::Node& node,
+      std::string manager_namespace) {
+
+      if (!manager_namespace.empty() && manager_namespace.front() == '/') {
+          return manager_namespace;
+      }
+
+      std::string node_namespace = node.get_namespace();
+
+      if (node_namespace == "/") {
+          node_namespace.clear();
+      }
+
+      while (!manager_namespace.empty() && manager_namespace.front() == '/') {
+          manager_namespace.erase(0, 1);
+      }
+
+      while (!manager_namespace.empty() && manager_namespace.back() == '/') {
+          manager_namespace.pop_back();
+      }
+
+      return node_namespace + "/" + manager_namespace;
   }
-  return response.get();
-}
+
 
 mios::ControlReturnType success() { return {false, "None", ""}; }
 
@@ -50,13 +76,14 @@ Ros2ControllerSession::Ros2ControllerSession(
   if (timeout_ <= std::chrono::milliseconds::zero()) {
     throw std::invalid_argument("Controller-manager timeout must be positive.");
   }
-  const auto manager = absolute_name(std::move(manager_namespace));
+  RCLCPP_INFO(node.get_logger(), "Node namespace: %s", node.get_namespace());
+  const auto manager = resolve_relative_name(node, std::move(manager_namespace));
   list_client_ = node.create_client<List>(manager + "/list_controllers");
   switch_client_ = node.create_client<Switch>(manager + "/switch_controller");
   hardware_state_client_ =
       node.create_client<SetHardwareState>(manager + "/set_hardware_component_state");
-  effort_parameters_ = node.create_client<Parameters>(absolute_name(effort_controller_) + "/get_parameters");
-  position_parameters_ = node.create_client<Parameters>(absolute_name(std::move(position_controller)) + "/get_parameters");
+  effort_parameters_ = node.create_client<Parameters>(resolve_relative_name(node, std::move(effort_controller_)) + "/get_parameters");
+  position_parameters_ = node.create_client<Parameters>(resolve_relative_name(node, std::move(position_controller)) + "/get_parameters");
 }
 
 Ros2ControllerSession::List::Response::SharedPtr Ros2ControllerSession::controllers() {

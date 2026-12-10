@@ -1,0 +1,246 @@
+# The left arm of a PC with two arms, complete in this one file:
+# settings (ConfigMap), the runtime Pod (Deployment) and its Service.
+#
+#   kubectl apply -f docker/k8s-arms/mios-ros2-l.yml
+#   kubectl rollout restart -n nuc3 deploy/mios-ros2-l     # after changing a setting
+#   kubectl logs -f -n nuc3 deploy/mios-ros2-l -c control
+#
+# The namespace nuc3 must exist (docker/k8s/namespace.yml). Both arms run on
+# the host network, like MongoDB, so every value marked "per arm" must differ
+# from the other arm's file.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mios-ros2-l-config
+  namespace: nuc3
+data:
+  # Robot (per arm)
+  ROBOT_IP: "192.168.3.100"
+  MIOS_LOAD_GRIPPER: "true"
+
+  # ROS graph of this arm (per arm). Keeps the two arms' topics apart.
+  ROS_DOMAIN_ID: "0"
+  MIOS_ROS_NAMESPACE: miosl/nuc3
+
+  # CPU of this arm's 1 kHz controller loop (per arm). Pin the interrupts of
+  # this robot's network card to the same CPU on the PC (docker/host).
+  MIOS_CONTROL_RT_CPU: "6"
+  # All other threads. Same list in both files: no controller CPU of either
+  # arm and none of their sibling hardware threads (see `lscpu -e`).
+  MIOS_CONTROL_WORKER_CPUS: "0-5,8-13"
+  MIOS_NONRT_CPUS: "0-5,8-13"
+  MIOS_REQUIRE_RT_LIMITS: "true"
+
+  # Ports on the PC (per arm). Keep them equal to the ports further down.
+  # The learning service also uses MIOS_ML_PORT + 1.
+  MIOS_WS_PORT: "12000"
+  MIOS_RPC_PORT: "12001"
+  MIOS_UDP_PORT: "12002"
+  MIOS_ML_PORT: "8000"
+
+  # Database: the shared MongoDB on this PC, one database per arm.
+  MONGO_DB_NAME: "mios_l"
+  MONGO_PORT: "27017"
+  ROBOT_CONFIG: "0"
+  # Core and MLS wait this long for MongoDB (and MLS for the Core Portal).
+  MIOS_STARTUP_WAIT_SECONDS: "180"
+
+  # Core behaviour
+  MIOS_ENABLE_CORE_SCHEDULER: "true"
+  MIOS_ENABLE_CORE_TASK_EXECUTION: "true"
+  MIOS_ALLOW_CONTROLLER_OWNED_MOVE_MODE: "true"
+  MIOS_ENABLE_JOINT_VELOCITY_CONTROL: "true"
+---
+# Kubernetes >= 1.33: Control and Core are ordered, restartable init containers.
+# Startup: Control ready -> Core Portal ready -> MLS.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mios-ros2-l
+  namespace: nuc3
+  labels:
+    app.kubernetes.io/name: mios-ros2-l
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  progressDeadlineSeconds: 900
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mios-ros2-l
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mios-ros2-l
+    spec:
+      # Select exactly the commissioned, directly robot-connected node.
+      nodeSelector:
+        kubernetes.io/hostname: nuc3
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+      hostNetwork: true
+      hostIPC: true
+      dnsPolicy: ClusterFirstWithHostNet
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 90
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      # If needed, add imagePullSecrets for your private registry here.
+      initContainers:
+        - name: control
+          image: janine86/ros2-control:latest
+          imagePullPolicy: IfNotPresent
+          restartPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: mios-ros2-l-config
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+              # SYS_RESOURCE lets start_control.sh raise the real-time limits
+              # (MIOS_REQUIRE_RT_LIMITS); Kubernetes has no ulimits field.
+              add: [SYS_NICE, SYS_RESOURCE, IPC_LOCK]
+          resources:
+            requests:
+              cpu: "2"
+              memory: 512Mi
+            # No CPU limit: CFS quota throttling is unsuitable for the FCI loop.
+            limits:
+              memory: 2Gi
+          startupProbe:
+            exec:
+              command: [/usr/local/bin/check_control_ready.sh]
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: [/usr/local/bin/check_control_ready.sh]
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: [/usr/local/bin/check_control_ready.sh]
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+        - name: core
+          image: janine86/ros2-core:latest
+          imagePullPolicy: IfNotPresent
+          restartPolicy: Always
+          envFrom:
+            - configMapRef:
+                name: mios-ros2-l-config
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: "1"
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          startupProbe:
+            exec:
+              command: [/usr/local/bin/check_core_ready.sh]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command: [/usr/local/bin/check_core_ready.sh]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+      containers:
+        - name: mls
+          image: janine86/mls:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: mios-ros2-l-config
+          env:
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: "1"
+              memory: 512Mi
+            limits:
+              memory: 4Gi
+          ports:
+            # Host network: these are ports on the PC itself. They must match
+            # the MIOS_*_PORT values in the ConfigMap above and differ per arm.
+            - name: portal
+              containerPort: 12000
+              hostPort: 12000
+            - name: core-rpc
+              containerPort: 12001
+              hostPort: 12001
+            - name: core-udp
+              containerPort: 12002
+              hostPort: 12002
+              protocol: UDP
+            - name: ml-rpc
+              containerPort: 8000
+              hostPort: 8000
+            - name: knowledge-rpc
+              containerPort: 8001
+              hostPort: 8001
+          startupProbe:
+            exec:
+              command: [python3, /usr/local/bin/mls_runtime.py, probe]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [python3, /usr/local/bin/mls_runtime.py, probe]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: [python3, /usr/local/bin/mls_runtime.py, stop]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mios-ros2-l
+  namespace: nuc3
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: mios-ros2-l
+  ports:
+    - name: portal
+      port: 12000
+      targetPort: 12000
+    - name: core-rpc
+      port: 12001
+      targetPort: 12001
+    - name: core-udp
+      port: 12002
+      targetPort: 12002
+      protocol: UDP
+    - name: ml-rpc
+      port: 8000
+      targetPort: 8000
+    - name: knowledge-rpc
+      port: 8001
+      targetPort: 8001

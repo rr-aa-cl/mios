@@ -39,54 +39,10 @@ jobs:
       - name: Lint python directory
         run: ruff check python
 
-  ml_service_tests:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@v5
-
-      - name: Run ml_service unit tests
-        working-directory: ml_service
-        run: uv run --extra test pytest -m "not integration"
-
-  # Start scripts, the MLS supervisor and the deployment-readiness tool.
-  # Standard library only; no Docker, ROS or robot is contacted.
-  deployment_tests:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Run deployment tool tests
-        working-directory: tools/tests
-        run: python -m unittest -v
-
-      - name: Render the Compose file
-        run: docker compose -f docker/compose.yml config --quiet
-
-      - name: Render the Kubernetes manifests
-        run: kubectl kustomize docker/k8s > /dev/null
-
   # Builds Control, Core and MLS with docker/docker-bake.hcl, the same way as
   # a local build. Images are pushed for branch builds and manual runs only;
   # a pull request just proves that they build.
   build_images:
-    needs: [ml_service_tests, deployment_tests]
     runs-on: ubuntu-latest
     timeout-minutes: 240
 

@@ -58,7 +58,8 @@ namespace mios_ros2_runtime {
 // ROS-only adapter. It never creates a vendor SDK or FCI client.
 class MiosRos2CoreNode final : public rclcpp::Node {
  public:
-  MiosRos2CoreNode() : Node("mios_ros2_core") {
+  MiosRos2CoreNode(const rclcpp::NodeOptions& options)
+    : Node("mios_ros2_core", options) {
     configuration_.verbosity = declare_parameter<std::string>("mios_verbosity", "info");
     configuration_.robot_ip = declare_parameter<std::string>("robot_ip", "");
     configuration_.database_name = declare_parameter<std::string>("database_name", "mios");
@@ -70,38 +71,38 @@ class MiosRos2CoreNode final : public rclcpp::Node {
     configuration_.use_desk = declare_parameter<bool>("use_desk", false);
 
     const auto robot_state_topic = declare_parameter<std::string>(
-        "robot_state_topic", "/franka_robot_state_broadcaster/robot_state");
+        "robot_state_topic", "franka_robot_state_broadcaster/robot_state");
     const auto robot_model_topic = declare_parameter<std::string>(
-        "robot_model_topic", "/mios_robot_model_broadcaster/robot_model");
+        "robot_model_topic", "mios_robot_model_broadcaster/robot_model");
     const auto effort_command_topic = declare_parameter<std::string>(
-        "effort_command_topic", "/mios_effort_controller/mios_effort_command");
+        "effort_command_topic", "mios_effort_controller/mios_effort_command");
     const auto actuator_command_topic = declare_parameter<std::string>(
-        "actuator_command_topic", "/mios_effort_controller/mios_actuator_command");
+        "actuator_command_topic", "mios_effort_controller/mios_actuator_command");
     // Joint-velocity commands go to the effort controller, which follows them
     // in its combined velocity + effort mode. The standalone
     // mios_joint_velocity_controller is not used by Core tasks.
     const auto joint_velocity_command_topic = declare_parameter<std::string>(
-        "joint_velocity_command_topic", "/mios_effort_controller/mios_actuator_command");
+        "joint_velocity_command_topic", "mios_effort_controller/mios_actuator_command");
     const auto enable_joint_velocity_control =
         declare_parameter<bool>("enable_joint_velocity_control", false);
     const auto cartesian_velocity_command_topic = declare_parameter<std::string>(
-        "cartesian_velocity_command_topic", "/mios_cartesian_velocity_controller/mios_actuator_command");
+        "cartesian_velocity_command_topic", "mios_cartesian_velocity_controller/mios_actuator_command");
     const auto joint_position_command_topic = declare_parameter<std::string>(
-        "joint_position_command_topic", "/mios_joint_position_controller/mios_actuator_command");
+        "joint_position_command_topic", "mios_joint_position_controller/mios_actuator_command");
     const auto cartesian_pose_command_topic = declare_parameter<std::string>(
-        "cartesian_pose_command_topic", "/mios_cartesian_pose_controller/mios_actuator_command");
+        "cartesian_pose_command_topic", "mios_cartesian_pose_controller/mios_actuator_command");
     const auto gripper_grasp_action =
-        declare_parameter<std::string>("gripper_grasp_action", "/franka_gripper/grasp");
+        declare_parameter<std::string>("gripper_grasp_action", "franka_gripper/grasp");
     const auto gripper_move_action =
-        declare_parameter<std::string>("gripper_move_action", "/franka_gripper/move");
+        declare_parameter<std::string>("gripper_move_action", "franka_gripper/move");
     const auto gripper_homing_action =
-        declare_parameter<std::string>("gripper_homing_action", "/franka_gripper/homing");
+        declare_parameter<std::string>("gripper_homing_action", "franka_gripper/homing");
     const auto gripper_stop_service =
-        declare_parameter<std::string>("gripper_stop_service", "/franka_gripper/stop");
+        declare_parameter<std::string>("gripper_stop_service", "franka_gripper/stop");
     const auto gripper_state_topic =
-        declare_parameter<std::string>("gripper_state_topic", "/franka_gripper/joint_states");
+        declare_parameter<std::string>("gripper_state_topic", "franka_gripper/joint_states");
     const auto parameter_service_namespace =
-        declare_parameter<std::string>("parameter_service_namespace", "/service_server");
+        declare_parameter<std::string>("parameter_service_namespace", "service_server");
     const auto gripper_max_width = declare_parameter<double>("gripper_max_width", 0.08);
     const auto allow_robot_parameter_application =
         declare_parameter<bool>("allow_robot_parameter_application", true);
@@ -132,7 +133,7 @@ class MiosRos2CoreNode final : public rclcpp::Node {
     // franka_hardware's ActionServer node is "action_server" in the robot's
     // namespace; an empty robot prefix gives this default name.
     const auto error_recovery_action = declare_parameter<std::string>(
-        "error_recovery_action", "/action_server/error_recovery");
+        "error_recovery_action", "action_server/error_recovery");
     const auto enable_automatic_error_recovery =
         declare_parameter<bool>("enable_automatic_error_recovery", true);
     // Name of the <ros2_control> hardware component to reactivate after a
@@ -142,7 +143,7 @@ class MiosRos2CoreNode final : public rclcpp::Node {
     const auto error_recovery_timeout =
         seconds_parameter(*this, "core_error_recovery_timeout_seconds", 5.0);
     const auto controller_manager_namespace =
-        declare_parameter<std::string>("controller_manager_namespace", "/controller_manager");
+        declare_parameter<std::string>("controller_manager_namespace", "controller_manager");
     const auto effort_controller_name =
         declare_parameter<std::string>("effort_controller_name", "mios_effort_controller");
     const auto joint_position_controller_name =
@@ -232,20 +233,8 @@ class MiosRos2CoreNode final : public rclcpp::Node {
     }else{
         info_level=spdlog::level::info;
     }
-    auto console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
-    console_sink->set_level(info_level);
-    console_sink->set_pattern("[mios] [%^%l%$] %v");
-    // The control cycle logs from the 1 kHz state callback. An asynchronous
-    // logger hands each message to a background thread, so a slow or blocked
-    // stdout cannot stall a cycle. If the queue ever fills, the oldest
-    // messages are dropped rather than blocking the caller.
     spdlog::init_thread_pool(16384, 1);
-    auto logger = std::make_shared<spdlog::async_logger>(
-        "mios", console_sink, spdlog::thread_pool(),
-        spdlog::async_overflow_policy::overrun_oldest);
-    logger->flush_on(spdlog::level::err);
-    logger->set_level(info_level);
-    spdlog::set_default_logger(logger);
+    spdlog::set_pattern("[%Y-%m-%d %H:%M:%S.%e] [%l] %v");
     
     // Core needs fresh ROS state/model snapshots. Run initialization only
     // after this node has entered its executor and subscriptions can receive
@@ -342,9 +331,10 @@ int main(int argc, char* argv[]) {
   std::signal(SIGINT, request_stop);
   std::signal(SIGTERM, request_stop);
   rclcpp::init(argc, argv, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
-  auto node = std::make_shared<mios_ros2_runtime::MiosRos2CoreNode>();
+//   auto node = std::make_shared<mios_ros2_runtime::MiosRos2CoreNode>();
   rclcpp::ExecutorOptions options;
-
+  auto node = std::make_shared<mios_ros2_runtime::MiosRos2CoreNode>(
+        rclcpp::NodeOptions{});
   rclcpp::executors::MultiThreadedExecutor executor(
     options,
     2  // number of executor worker threads

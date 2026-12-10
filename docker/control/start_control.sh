@@ -7,8 +7,12 @@
 #   ROBOT_IP                  robot address (default 192.168.4.100)
 #   MIOS_LOAD_GRIPPER         true|false (default true)
 #   MIOS_CONTROL_WORKER_CPUS  CPUs for everything except the 1 kHz loop
-#   MIOS_CONTROL_RT_CPU       optional: also require this CPU (the controller
-#                             manager's cpu_affinity) to be available
+#   MIOS_CONTROL_RT_CPU       optional: the CPU of the 1 kHz controller-manager
+#                             loop. It must be available to this container.
+#                             When it differs from cpu_affinity in the
+#                             image's mios_controllers.yaml, Control runs
+#                             with a copy of that file that names this CPU,
+#                             so two arms on one PC can use different CPUs.
 #   MIOS_REQUIRE_RT_LIMITS    true: raise and require rtprio 99 and unlimited
 #                             memlock (Compose sets them with `ulimits`)
 #   MIOS_FCI_LOCK_FILE        optional: hold this node-local lock so that only
@@ -33,19 +37,26 @@ if [[ "${MIOS_REQUIRE_RT_LIMITS:-false}" == true ]]; then
   ulimit -r 99 && ulimit -l unlimited \
     || { echo "Cannot raise the real-time priority and locked-memory limits." >&2; exit 1; }
 fi
-if [[ -n "${MIOS_CONTROL_RT_CPU:-}" ]]; then
-  pin_to_cpus "${worker_cpus},${MIOS_CONTROL_RT_CPU}"
-fi
-if [[ -n "${MIOS_FCI_LOCK_FILE:-}" ]]; then
-  # The descriptor stays open in this supervisor for the lifetime of Control.
-  exec {fci_lock}>> "${MIOS_FCI_LOCK_FILE}"
-  flock --exclusive --nonblock "${fci_lock}" \
-    || { echo "Another Control process holds the FCI owner lock ${MIOS_FCI_LOCK_FILE}." >&2; exit 1; }
-  echo "FCI owner lock acquired."
-fi
-
 mkdir -p "${state_dir}"
 rm -f "${state_dir}/ready"
+
+controllers_yaml="${MIOS_CONTROLLERS_YAML:-/ws/install/mios_ros2_control/share/mios_ros2_control/config/mios_controllers.yaml}"
+if [[ -n "${MIOS_CONTROL_RT_CPU:-}" ]]; then
+  [[ "${MIOS_CONTROL_RT_CPU}" =~ ^[0-9]+$ ]] \
+    || { echo "MIOS_CONTROL_RT_CPU must be one CPU number." >&2; exit 2; }
+  pin_to_cpus "${worker_cpus},${MIOS_CONTROL_RT_CPU}"
+  if ! grep -Eq "^ +cpu_affinity: ${MIOS_CONTROL_RT_CPU} *\$" "${controllers_yaml}"; then
+    # The image's file names another CPU: run with a copy that names this one.
+    if [[ "$(grep -Ec '^ +cpu_affinity: [0-9]+ *$' "${controllers_yaml}")" != 1 ]]; then
+      echo "Cannot set the controller CPU: ${controllers_yaml} needs exactly one cpu_affinity line." >&2
+      exit 1
+    fi
+    sed -E "s/^( +cpu_affinity:) [0-9]+ *\$/\\1 ${MIOS_CONTROL_RT_CPU}/" "${controllers_yaml}" \
+      > "${state_dir}/mios_controllers.yaml"
+    controllers_yaml="${state_dir}/mios_controllers.yaml"
+    echo "Controller-manager loop set to CPU ${MIOS_CONTROL_RT_CPU}."
+  fi
+fi
 launch_pid=""
 prepare_pid=""
 
@@ -82,13 +93,24 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+ros_namespace="${MIOS_ROS_NAMESPACE:-miosl/nuc3}"
+
+# Normalize namespace and construct controller manager name.
+ros_namespace="/${ros_namespace#/}"
+ros_namespace="${ros_namespace%/}"
+
+controller_manager="${ros_namespace}/controller_manager"
+# Controller manager's fully qualified name
+export MIOS_CONTROLLER_MANAGER="${ros_namespace}/controller_manager"
+
 # Each process group includes its children so cancellation cannot leave a
 # pending controller-preparation command behind the launch process.
 setsid taskset --cpu-list "${worker_cpus}" \
   ros2 launch franka_bringup franka.launch.py \
     robot_type:=fr3 "robot_ip:=${ROBOT_IP:-192.168.4.100}" \
     "load_gripper:=${load_gripper}" \
-    controllers_yaml:=/ws/install/mios_ros2_control/share/mios_ros2_control/config/mios_controllers.yaml &
+    "namespace:=${ros_namespace}" \
+    "controllers_yaml:=${controllers_yaml}" &
 launch_pid=$!
 setsid taskset --cpu-list "${worker_cpus}" prepare_controllers.sh &
 prepare_pid=$!

@@ -21,31 +21,56 @@ std::string response_error(const typename Service::Response::SharedPtr& response
 
 }  // namespace
 
-std::string Ros2RobotParameterClient::service_name(const std::string& service_namespace,
-                                                    const std::string& leaf) {
-  if (service_namespace.empty() || service_namespace == "/") {
-    return "/" + leaf;
+std::string Ros2RobotParameterClient::service_name(
+    const rclcpp::Node& node,
+    const std::string& service_namespace,
+    const std::string& leaf) {
+
+  if (!service_namespace.empty() && service_namespace.front() == '/') {
+    return service_namespace.back() == '/'
+        ? service_namespace + leaf
+        : service_namespace + "/" + leaf;
   }
-  return service_namespace.back() == '/' ? service_namespace + leaf
-                                         : service_namespace + "/" + leaf;
+
+  std::string prefix = node.get_namespace();
+
+  if (prefix == "/") {
+    prefix.clear();
+  }
+
+  std::string relative_namespace = service_namespace;
+
+  while (!relative_namespace.empty() && relative_namespace.front() == '/') {
+    relative_namespace.erase(0, 1);
+  }
+
+  while (!relative_namespace.empty() && relative_namespace.back() == '/') {
+    relative_namespace.pop_back();
+  }
+
+  if (!relative_namespace.empty()) {
+    prefix += "/" + relative_namespace;
+  }
+
+  return prefix + "/" + leaf;
 }
 
 Ros2RobotParameterClient::Ros2RobotParameterClient(
     rclcpp::Node& node, std::string service_namespace, const bool allow_parameter_application)
     : allow_parameter_application_(allow_parameter_application) {
   set_load_client_ = node.create_client<franka_msgs::srv::SetLoad>(
-      service_name(service_namespace, "set_load"));
+       service_name(node, service_namespace, "set_load"));
   set_tcp_frame_client_ = node.create_client<franka_msgs::srv::SetTCPFrame>(
-      service_name(service_namespace, "set_tcp_frame"));
+       service_name(node, service_namespace, "set_tcp_frame"));
   set_stiffness_frame_client_ = node.create_client<franka_msgs::srv::SetStiffnessFrame>(
-      service_name(service_namespace, "set_stiffness_frame"));
+       service_name(node, service_namespace, "set_stiffness_frame"));
   set_collision_behavior_client_ =
       node.create_client<franka_msgs::srv::SetForceTorqueCollisionBehavior>(
-          service_name(service_namespace, "set_force_torque_collision_behavior"));
+           service_name(node, service_namespace, "set_force_torque_collision_behavior"));
   set_cartesian_stiffness_client_ = node.create_client<franka_msgs::srv::SetCartesianStiffness>(
-      service_name(service_namespace, "set_cartesian_stiffness"));
+       service_name(node, service_namespace, "set_cartesian_stiffness"));
   set_joint_stiffness_client_ = node.create_client<franka_msgs::srv::SetJointStiffness>(
-      service_name(service_namespace, "set_joint_stiffness"));
+       service_name(node, service_namespace, "set_joint_stiffness"));
 }
 
 bool Ros2RobotParameterClient::all_services_ready() const {
