@@ -315,6 +315,8 @@ The `ROS_DOMAIN_ID` specifies a domain for the robots, the robots in the same
 domain can talk to each other. and the `MIOS_ROS_NAMESPACE` prefixes added to 
 node names, topics, services, and actions to isolate components and prevent 
 naming collisions. so we asign different namespaces to different robots. 
+**Tips** 
+namespace must not contain characters other than alphanumerics, '_', or '/'
 
 
 ### Send a task
@@ -361,9 +363,8 @@ sudo apt install -y python3-empy python3-catkin-pkg python3-lark python3-numpy
  mkdir -p ~/franka_ws/src/franka_ros2 && cd ~/franka_ws/src/franka_ros2 && git init -q && git fetch --depth 1 https://github.com/frankarobotics/franka_ros2.git ee1b79b77e473751852b4f884d1f7ce86041dfff && git checkout -q FETCH_HEAD
  cd ~/franka_ws && source /opt/ros/jazzy/setup.bash && colcon build --packages-select franka_msgs
  ```
-3. download and run the robot_state_monitor.py for both arms.
+3. download and run the python/examples/robot_state_monitor.py for both arms.
 ```bash
-
   source ~/franka_ws/install/setup.bash && ROS_DOMAIN_ID=1 ROS_STATIC_PEERS=10.180.68.124 python3 robot_state_monitor.py --namespace miosl/nuc3
   source ~/franka_ws/install/setup.bash && ROS_DOMAIN_ID=1 ROS_STATIC_PEERS=10.180.68.124 python3 robot_state_monitor.py --namespace miosr/nuc3
 ```

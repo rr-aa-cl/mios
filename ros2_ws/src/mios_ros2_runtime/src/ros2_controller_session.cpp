@@ -82,8 +82,8 @@ Ros2ControllerSession::Ros2ControllerSession(
   switch_client_ = node.create_client<Switch>(manager + "/switch_controller");
   hardware_state_client_ =
       node.create_client<SetHardwareState>(manager + "/set_hardware_component_state");
-  effort_parameters_ = node.create_client<Parameters>(resolve_relative_name(node, std::move(effort_controller_)) + "/get_parameters");
-  position_parameters_ = node.create_client<Parameters>(resolve_relative_name(node, std::move(position_controller)) + "/get_parameters");
+  effort_parameters_ = node.create_client<Parameters>(resolve_relative_name(node, effort_controller_) + "/get_parameters");
+  position_parameters_ = node.create_client<Parameters>(resolve_relative_name(node, position_controller) + "/get_parameters");
 }
 
 Ros2ControllerSession::List::Response::SharedPtr Ros2ControllerSession::controllers() {
