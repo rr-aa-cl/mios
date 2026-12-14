@@ -185,7 +185,7 @@ Topic names, message types and the Portal methods MLS may use are fixed in
 | `docker/ml_service/` | MLS | Dockerfile and `mls_runtime.py` (start, probe, stop) |
 | `python/` (rest) | none | Client-side examples, GUI and utilities that call the Portal |
 | `docker/compose.yml`, `docker/docker-bake.hcl`, `docker/k8s/` | deployment | How the three images are built and run together |
-| `tools/`, `contracts/`, `docs/` | none | Deployment readiness checks and their tests, the interface contract, notes on the planned repository split |
+| `tools/`, `contracts/`, `docs/` | none | Host interrupt pinning script and tests of the start scripts, the interface contract, notes on the planned repository split |
 
 ## Run the three images
 
@@ -269,6 +269,15 @@ docker compose -f docker/compose.yml logs -f ros2_control
 completely: its settings (ConfigMap), the runtime Pod and the Service. They do
 not use kustomize; the image names and tags are written in the file.
 
+if this is the first time you start the pod or you fond an "[ERROR] [FrankaHardwareInterface]: 
+libfranka: UDP receive: Timeout" error in control. please login the PC server or run a debug pod 
+with host amounted like [debug.yml](docker/k8s/debug.yml) and then run the following cmd on the PC or the pod.
+set the "ROBOT_IP" and "MIOS_CONTROL_RT_CPU" the same as your yml file.
+```bash
+sudo ROBOT_IP=192.168.4.100 MIOS_CONTROL_RT_CPU=7 tools/pin_franka_nic_irq.sh
+
+```
+
 ```bash
 kubectl apply -f docker/k8s-arms/mios-ros2-l.yml
 kubectl apply -f docker/k8s-arms/mios-ros2-r.yml
@@ -318,34 +327,6 @@ naming collisions. so we asign different namespaces to different robots.
 **Tips** 
 namespace must not contain characters other than alphanumerics, '_', or '/'
 
-
-### Send a task
-
-Clients talk to the Portal at `ws://<robot-pc>:12000/mios/core`. The helpers
-in `python/examples/` wrap it:
-
-```python
-# run from python/examples
-from task import Task
-
-t = Task("localhost")
-t.add_skill("move", "TaxMove", {
-    "skill": {
-        "p0": {"dX_d": [0.1, 0.5], "ddX_d": [0.5, 1],
-               "K_x": [1500, 1500, 1500, 150, 150, 150]},
-        "objects": {"GoalPose": "some_taught_location"},
-    },
-    "control": {"control_mode": 2},
-})
-t.start()
-print(t.wait())
-```
-
-`GoalPose` names a location stored in MongoDB; teach one first with
-`teach_location` in [python/examples/moving.py](python/examples/moving.py).
-The arm is enabled when the task starts and disabled again when it ends.
-
-
 ### Show the live robot state of one arm in the terminal.
 
 Subscribes to /franka_robot_state_broadcaster/robot_state and redraws a short
@@ -365,9 +346,17 @@ sudo apt install -y python3-empy python3-catkin-pkg python3-lark python3-numpy
  ```
 3. download and run the python/examples/robot_state_monitor.py for both arms.
 ```bash
-  source ~/franka_ws/install/setup.bash && ROS_DOMAIN_ID=1 ROS_STATIC_PEERS=10.180.68.124 python3 robot_state_monitor.py --namespace miosl/nuc3
-  source ~/franka_ws/install/setup.bash && ROS_DOMAIN_ID=1 ROS_STATIC_PEERS=10.180.68.124 python3 robot_state_monitor.py --namespace miosr/nuc3
+  source ~/franka_ws/install/setup.bash && ROS_DOMAIN_ID=0 ROS_STATIC_PEERS=10.180.68.124 python3 robot_state_monitor.py --namespace miosl/nuc3
+  source ~/franka_ws/install/setup.bash && ROS_DOMAIN_ID=0 ROS_STATIC_PEERS=10.180.68.124 python3 robot_state_monitor.py --namespace miosr/nuc3
 ```
+the relationshop of the ROS_STATIC_PEERS(the server IP)and namespace are:
+ROS_STATIC_PEERS  | namesapce
+10.180.68.124     | miosl/nuc3
+10.180.68.124     | miosr/nuc3
+10.180.68.123     | miosl/nuc2   
+10.180.68.123     | miosr/nuc2
+10.180.68.122     | miosl/nuc1
+10.180.68.122     | miosr/nuc1
 
 Needs ROS 2 Jazzy with franka_msgs, for example inside the Control image.
 
@@ -375,4 +364,3 @@ Needs ROS 2 Jazzy with franka_msgs, for example inside the Control image.
 
 - [ros2_ws/src/mios_ros2_control/README.md](ros2_ws/src/mios_ros2_control/README.md): the controllers, their modes and safety gates
 - [ros2_ws/src/mios_ros2_runtime/README.md](ros2_ws/src/mios_ros2_runtime/README.md): Core's ROS adapter
-- [docs/repository-split.md](docs/repository-split.md): planned split into three repositories

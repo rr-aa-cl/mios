@@ -11,11 +11,11 @@ if [[ ${EUID} -ne 0 ]]; then
 fi
 
 robot_ip=${ROBOT_IP:-192.168.4.100}
-control_cpu=${MIOS_CONTROL_CPU:-6}
+control_cpu=${MIOS_CONTROL_RT_CPU:-6}
 irq_priority=${MIOS_FRANKA_IRQ_PRIORITY:-90}
 
 if ! [[ ${control_cpu} =~ ^[0-9]+$ ]]; then
-  echo "MIOS_CONTROL_CPU must be one CPU number; received '${control_cpu}'." >&2
+  echo "MIOS_CONTROL_RT_CPU must be one CPU number; received '${control_cpu}'." >&2
   exit 1
 fi
 

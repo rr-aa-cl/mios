@@ -70,7 +70,7 @@ class PinFrankaIRQTests(unittest.TestCase):
         self.environment = dict(os.environ,
                                 PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
                                 FAKE_IRQ_ROOT=str(self.root), ROBOT_IP="192.168.3.100",
-                                MIOS_CONTROL_CPU="6", MIOS_FRANKA_IRQ_PRIORITY="90")
+                                MIOS_CONTROL_RT_CPU="6", MIOS_FRANKA_IRQ_PRIORITY="90")
         self.config = {"route": "192.168.3.100 dev enp3s0 src 192.168.3.1 uid 0\n    cache",
                        "threads": ""}
         self.interrupts = ""
@@ -107,7 +107,7 @@ class PinFrankaIRQTests(unittest.TestCase):
             self.assertEqual(path.read_text(), "0-15\n")
 
     def test_msi_vectors_include_igc_queues_and_truncated_thread_names(self):
-        self.environment.update(MIOS_CONTROL_CPU="3", MIOS_FRANKA_IRQ_PRIORITY="88")
+        self.environment.update(MIOS_CONTROL_RT_CPU="3", MIOS_FRANKA_IRQ_PRIORITY="88")
         for irq in range(105, 110):
             self.add_irq(irq)
         self.add_irq(777, msi=False)

@@ -139,6 +139,43 @@ class ControlStartupTests(unittest.TestCase):
         self.assertIn("load_gripper:=false", args)
         self.assertIn("controllers_yaml:=/ws/install/mios_ros2_control/share/mios_ros2_control/config/mios_controllers.yaml", args)
 
+    def controller_cpu_setup(self, cpu_line="    cpu_affinity: 6\n"):
+        source = self.directory / "controllers.yaml"
+        source.write_text("controller_manager:\n  ros__parameters:\n    update_rate: 1000\n"
+                          + cpu_line + "    thread_priority: 80\n")
+        # The real pin_to_cpus needs the real taskset; record the request instead.
+        lib = self.directory / "lib.sh"
+        lib.write_text('pin_to_cpus() { echo "$1" > "$FAKE_CONTROL_ROOT/pinned"; }\n')
+        return source, {"MIOS_CONTROLLERS_YAML": str(source), "MIOS_RUNTIME_LIB": str(lib)}
+
+    def test_matching_controller_cpu_keeps_the_image_file(self):
+        source, env = self.controller_cpu_setup()
+        self.start(MIOS_CONTROL_RT_CPU="6", **env)
+        self.wait_for("launch.args")
+        args = json.loads((self.directory / "launch.args").read_text())
+        self.assertIn(f"controllers_yaml:={source}", args)
+        self.assertEqual("0,2,6", (self.directory / "pinned").read_text().strip())
+
+    def test_other_controller_cpu_runs_with_an_adjusted_copy(self):
+        source, env = self.controller_cpu_setup()
+        self.start(MIOS_CONTROL_RT_CPU="7", **env)
+        self.wait_for("launch.args")
+        copy = self.directory / "state/mios_controllers.yaml"
+        args = json.loads((self.directory / "launch.args").read_text())
+        self.assertIn(f"controllers_yaml:={copy}", args)
+        self.assertEqual(source.read_text().replace("cpu_affinity: 6", "cpu_affinity: 7"),
+                         copy.read_text())
+
+    def test_controller_cpu_must_be_one_number_and_one_setting(self):
+        source, env = self.controller_cpu_setup()
+        self.start(MIOS_CONTROL_RT_CPU="6-7", **env)
+        self.assertEqual(2, self.process.wait(timeout=4))
+        self.assertFalse((self.directory / "launch.pid").exists())
+        source, env = self.controller_cpu_setup(cpu_line="")
+        self.start(MIOS_CONTROL_RT_CPU="7", **env)
+        self.assertEqual(1, self.process.wait(timeout=4))
+        self.assertFalse((self.directory / "launch.pid").exists())
+
     def test_preparation_failure_stops_launch_without_readiness(self):
         self.start(FAKE_PREPARE_EXIT="1")
         self.wait_for("launch.pid")
