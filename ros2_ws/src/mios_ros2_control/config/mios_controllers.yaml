@@ -66,13 +66,15 @@
       - fr3_joint5
       - fr3_joint6
       - fr3_joint7
-    # Commissioning limits, not FR3 physical limits. Increase only after the
-    # MIOS pipelines have been ported and validated on the actual robot.
-    effort_limits: [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0]
-    # 10 Nm/s needed 0.4 s to reverse a saturated torque. On the robot that
-    # left the wrist undamped (joint 7 reached 1 rad/s at insertion start) and
-    # made joint 4 overshoot joint moves. Franka's own limit is 1000 Nm/s.
-    effort_rate_limit: 100.0
+    # Same as the old libfranka MIOS (limits.joint_space.tau_J_max), which are
+    # the FR3 torque limits. The former 2 Nm commissioning limits left the arm
+    # unable to follow MIOS commands: joint moves ended short of the taught
+    # pose and insertion started outside its ROI.
+    effort_limits: [87.0, 87.0, 87.0, 87.0, 12.0, 12.0, 12.0]
+    # 10 Nm/s needed 0.4 s to reverse a saturated torque, and 100 Nm/s still
+    # needs 0.2 s at the limits above. Franka's own limit is 1000 Nm/s, as in
+    # the old MIOS (dtau_J_max).
+    effort_rate_limit: 1000.0
     command_timeout: 0.1
     # Read robot mode and the external wrench from the ROS-control hardware's
     # in-process Franka state box. This avoids receiving/deserializing the
@@ -118,11 +120,10 @@
     claim_joint_velocity_interfaces: true
     # Accept MODE_JOINT_VELOCITY (legacy control_mode 3, e.g. MoveToJointPose).
     allow_runtime_joint_velocity_commands: true
-    # A request above these caps is clamped, so a faster MIOS profile ends
-    # short of its goal. They cover MoveToJointPose's defaults (0.5 rad/s,
-    # 0.7 rad/s^2) and stay well inside the FR3 limits.
-    velocity_limits: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
-    velocity_acceleration_limits: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    # Same as the old libfranka MIOS (limits.joint_space.dq_max and ddq_max),
+    # the FR3 limits. MIOS's own trajectory stays far below them.
+    velocity_limits: [2.62, 2.62, 2.62, 2.62, 5.26, 4.18, 5.26]
+    velocity_acceleration_limits: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0]
     # No velocity command farther into this margin before a joint limit.
     velocity_joint_limit_margins: [0.10, 0.10, 0.10, 0.10, 0.10, 0.10, 0.10]
     # tau = K (q_ref - q) + D (dq_ref - dq), with q_ref integrated from the
@@ -131,7 +132,10 @@
     # tune of 24/24/24/24/10/6/2 Nm/rad left the wrist up to 0.15 rad short of
     # the goal. These are the gains of Franka's joint impedance example
     # controller (franka_ros); the output is still clamped by effort_limits.
-    velocity_tracking_stiffness: [600.0, 600.0, 600.0, 600.0, 250.0, 150.0, 50.0]
+    # The old MIOS let Franka's internal joint impedance follow the velocity,
+    # with MIOS's default joint stiffness (control.joint_imp.K_theta). Use the
+    # same stiffness here; the damping is this controller's own.
+    velocity_tracking_stiffness: [1000.0, 1000.0, 750.0, 500.0, 300.0, 200.0, 100.0]
     velocity_tracking_damping: [50.0, 50.0, 50.0, 20.0, 20.0, 20.0, 10.0]
     # q_ref never leads the measured joint by more than this, so a blocked or
     # torque-limited arm lags instead of winding up the spring.
