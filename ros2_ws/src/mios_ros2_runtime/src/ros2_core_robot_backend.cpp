@@ -191,17 +191,28 @@ mios::ControlReturnType Ros2CoreRobotBackend::control(const mios::control::Comma
   // the controller manager, so give it a moment instead of failing at once.
   arm_control_enabled_ = true;
   auto result = controller_session_->acquire([this](const double threshold) {
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+    // The arm still settles for a short time after the previous task released
+    // it. One quiet sample is not enough: the controller checks again a few
+    // milliseconds later and refuses activation if a joint moves by then. So
+    // require the arm to stay at rest for a while.
+    const auto rest_time = std::chrono::milliseconds(100);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    std::optional<std::chrono::steady_clock::time_point> at_rest_since;
     while (true) {
       {
         std::lock_guard<std::mutex> lock(control_mutex_);
         if (stop_requested_) return false;
       }
-      if (is_stationary(threshold, true)) {
+      const auto now = std::chrono::steady_clock::now();
+      if (!is_stationary(threshold, true)) {
+        at_rest_since.reset();
+      } else if (!at_rest_since) {
+        at_rest_since = now;
+      } else if (now - *at_rest_since >= rest_time) {
         RCLCPP_INFO(rclcpp::get_logger("mios_ros2_core"), "Enabling arm control for this task.");
         return true;
       }
-      if (std::chrono::steady_clock::now() >= deadline) return false;
+      if (now >= deadline) return false;
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
   });

@@ -640,6 +640,10 @@ controller_interface::CallbackReturn MiosEffortController::on_activate(
       return controller_interface::CallbackReturn::ERROR;
     }
   }
+  // A refusal because of the robot's momentary condition (still moving, not
+  // yet IDLE, stale state) returns FAILURE: the controller stays inactive and
+  // the next activation can succeed. ERROR would take it to unconfigured and
+  // is kept for faults in the setup.
   std::optional<franka::RobotState> activation_robot_state;
   if (robot_state_safety_enabled_ && robot_state_source_ == "hardware") {
     const std::string robot_state_interface = arm_id_ + "/robot_state";
@@ -673,7 +677,7 @@ controller_interface::CallbackReturn MiosEffortController::on_activate(
       RCLCPP_ERROR(get_node()->get_logger(),
                    "Refusing effort activation: Franka is not in IDLE or MOVE mode.");
       robot_state_box_ = nullptr;
-      return controller_interface::CallbackReturn::ERROR;
+      return controller_interface::CallbackReturn::FAILURE;
     }
     for (std::size_t index = 0; index < activation_robot_state->q.size(); ++index) {
       if (!std::isfinite(activation_robot_state->q[index]) ||
@@ -683,7 +687,7 @@ controller_interface::CallbackReturn MiosEffortController::on_activate(
                      "Refusing effort activation: joint %zu is not stationary within %.4f rad/s.", index,
                      activation_velocity_threshold_);
         robot_state_box_ = nullptr;
-        return controller_interface::CallbackReturn::ERROR;
+        return controller_interface::CallbackReturn::FAILURE;
       }
     }
   } else if (robot_state_safety_enabled_) {
@@ -695,7 +699,7 @@ controller_interface::CallbackReturn MiosEffortController::on_activate(
             static_cast<std::int64_t>(robot_state_timeout_ * 1.0e9)) {
       RCLCPP_ERROR(get_node()->get_logger(),
                    "Refusing effort activation without a fresh IDLE-or-MOVE robot state.");
-      return controller_interface::CallbackReturn::ERROR;
+      return controller_interface::CallbackReturn::FAILURE;
     }
     for (std::size_t index = 0; index < robot_safety->velocity.size(); ++index) {
       if (!std::isfinite(robot_safety->position[index]) ||
@@ -704,7 +708,7 @@ controller_interface::CallbackReturn MiosEffortController::on_activate(
         RCLCPP_ERROR(get_node()->get_logger(),
                      "Refusing effort activation: joint %zu is not stationary within %.4f rad/s.", index,
                      activation_velocity_threshold_);
-        return controller_interface::CallbackReturn::ERROR;
+        return controller_interface::CallbackReturn::FAILURE;
       }
     }
   }

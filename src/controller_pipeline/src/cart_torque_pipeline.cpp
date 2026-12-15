@@ -230,8 +230,11 @@ void CartTorqueControllerPipeline::initialize_cntr_nullsp(const Percept& p,const
 
     input_cntr_nullsp(p);
 
-    m_cntr_nullsp_q.u.K_theta=p_cntr.joint_imp.K_theta;
-    m_cntr_nullsp_q.u.D_theta=p_cntr.joint_imp.xi_theta;
+    // The posture spring has its own, much softer gains than the joint
+    // impedance controller: it only keeps the elbow from drifting and must
+    // not compete with the Cartesian task.
+    m_cntr_nullsp_q.u.K_theta=p_cntr.nullspace_control.K_theta;
+    m_cntr_nullsp_q.u.D_theta=p_cntr.nullspace_control.xi_theta;
 
     m_cntr_nullsp_q.initialize();
     m_cntr_nullsp_proj.initialize();

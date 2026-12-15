@@ -102,7 +102,13 @@ discover_irqs
 # for power or throughput, so disable them before the FCI container starts.
 ethtool --set-eee "${interface}" eee off
 ethtool --pause "${interface}" autoneg off rx off tx off
-ethtool --coalesce "${interface}" rx-usecs 0
+# NUC1 doesn't support this command 
+#ethtool --coalesce "${interface}" rx-usecs 0
+if ethtool -C "$interface" rx-usecs 0 2>/dev/null; then
+    echo "RX interrupt coalescing disabled on $interface."
+else
+    echo "WARNING: RX interrupt coalescing is unsupported by the NIC driver."
+fi
 printf 'Disabled EEE, pause frames, and RX interrupt coalescing on %s.\n' "${interface}"
 
 # A driver may reallocate IRQs when link settings change. Use the device's

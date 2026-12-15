@@ -16,7 +16,7 @@ spec:
       args:
         - |
           apt-get update
-          apt-get install -y procps iproute2 iputils-ping util-linux lsof
+          apt-get install -y procps iproute2 iputils-ping util-linux lsof vim ethtool
           sleep infinity
       securityContext:
         privileged: true

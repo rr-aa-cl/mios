@@ -97,7 +97,7 @@ class ProblemDefinitionFactory(ABC):
             self.learn_context["skills"][s[1]] = json.load(f)
             self.learn_context["parameters"]["skill_types"].append(s[0])
             self.learn_context["parameters"]["skill_names"].append(s[1])
-            self.learn_context["skills"][s[1]]["control"]["nullspace"] = {
+            self.learn_context["skills"][s[1]]["control"]["nullspace_control"] = {
                                                                             "K_theta": [20, 20, 15, 10, 7, 5, 2],
                                                                             "xi_theta": [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
                                                                             "active": True
@@ -116,7 +116,7 @@ class ProblemDefinitionFactory(ABC):
             setup_context["skills"][s[1]] = json.load(f)
             setup_context["parameters"]["skill_types"].append(s[0])
             setup_context["parameters"]["skill_names"].append(s[1])
-            setup_context["skills"][s[1]]["control"]["nullspace"] = {
+            setup_context["skills"][s[1]]["control"]["nullspace_control"] = {
                                                                         "K_theta": [20, 20, 15, 10, 7, 5, 2],
                                                                         "xi_theta": [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
                                                                         "active": True
@@ -137,7 +137,7 @@ class ProblemDefinitionFactory(ABC):
             reset_context["skills"][s[1]] = json.load(f)
             reset_context["parameters"]["skill_types"].append(s[0])
             reset_context["parameters"]["skill_names"].append(s[1])
-            reset_context["skills"][s[1]]["control"]["nullspace"] = {
+            reset_context["skills"][s[1]]["control"]["nullspace_control"] = {
                                                                         "K_theta": [20, 20, 15, 10, 7, 5, 2],
                                                                         "xi_theta": [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
                                                                         "active": True
@@ -159,7 +159,7 @@ class ProblemDefinitionFactory(ABC):
             termination_context["skills"][s[1]] = json.load(f)
             termination_context["parameters"]["skill_types"].append(s[0])
             termination_context["parameters"]["skill_names"].append(s[1])
-            termination_context["skills"][s[1]]["control"]["nullspace"] = {
+            termination_context["skills"][s[1]]["control"]["nullspace_control"] = {
                                                                         "K_theta": [20, 20, 15, 10, 7, 5, 2],
                                                                         "xi_theta": [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
                                                                         "active": True
@@ -178,7 +178,7 @@ class ProblemDefinitionFactory(ABC):
             rescue_context["skills"][s[1]] = json.load(f)
             rescue_context["parameters"]["skill_types"].append(s[0])
             rescue_context["parameters"]["skill_names"].append(s[1])
-            rescue_context["skills"][s[1]]["control"]["nullspace"] = {
+            rescue_context["skills"][s[1]]["control"]["nullspace_control"] = {
                                                                         "K_theta": [20, 20, 15, 10, 7, 5, 2],
                                                                         "xi_theta": [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
                                                                         "active": True
@@ -200,7 +200,7 @@ class ProblemDefinitionFactory(ABC):
             termination_context["skills"][s[1]] = json.load(f)
             termination_context["parameters"]["skill_types"].append(s[0])
             termination_context["parameters"]["skill_names"].append(s[1])
-            termination_context["skills"][s[1]]["control"]["nullspace"] = {
+            termination_context["skills"][s[1]]["control"]["nullspace_control"] = {
                                                                         "K_theta": [20, 20, 15, 10, 7, 5, 2],
                                                                         "xi_theta": [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
                                                                         "active": True
