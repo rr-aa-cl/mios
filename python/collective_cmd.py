@@ -515,7 +515,7 @@ def move_to_object(module,obj,add_nullspace=True,f_ext=[40,20],port=12000,wait=T
         }
     }
     if add_nullspace:
-        context["control"]["nullspace"] = {
+        context["control"]["nullspace_control"] = {
                                                     "K_theta": [20, 20, 15, 10, 7, 5, 2],
                                                     "xi_theta": [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
                                                     "active": True
@@ -1288,7 +1288,7 @@ def move(robot, location, offset = [0,0,0], port=12000, wait = True,f_ext = [10,
         }
     }
     if add_nullspace:
-        context["control"]["nullspace"] = {
+        context["control"]["nullspace_control"] = {
                                                     "K_theta": [20, 20, 15, 10, 7, 5, 2],
                                                     "xi_theta": [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
                                                     "active": True

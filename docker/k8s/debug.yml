@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-debug
+  namespace: nuc2    # change the namespace 
+spec:
+  nodeName: nuc2     # change the nodename
+  hostPID: true
+  hostNetwork: true
+  restartPolicy: Never
+
+  containers:
+    - name: debug
+      image: ubuntu:24.04
+      command: ["/bin/bash", "-c"]
+      args:
+        - |
+          apt-get update
+          apt-get install -y procps iproute2 iputils-ping util-linux lsof vim ethtool
+          sleep infinity
+      securityContext:
+        privileged: true
+      volumeMounts:
+        - name: host-root
+          mountPath: /host
+          readOnly: true
+
+  volumes:
+    - name: host-root
+      hostPath:
+        path: /
+        type: Directory

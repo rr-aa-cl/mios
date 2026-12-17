@@ -174,7 +174,7 @@ def move(robot, location, offset = [0,0,0], port=12000, wait = True,speed=False,
         },
         "control": {
             "control_mode": 2,
-            "nullspace":
+            "nullspace_control":
             {
                 "K_theta": [50, 50, 50, 50, 20, 20, 20],
                 "xi_theta": [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
