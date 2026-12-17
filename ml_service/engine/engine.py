@@ -19,6 +19,7 @@ from engine.task_result import TaskResult
 from utils.exception import *
 from utils.ws_client import *
 from utils.helper_functions import *
+from utils.ros_result_publisher import shared_publisher
 import redis
 import json
 
@@ -104,6 +105,8 @@ class Engine:
             except redis.RedisError as e:
                 logger.error("Redis connection failed: " + str(e))
                 self.redisClient = None
+        # Publishes each trial's result on /<MIOS_ROS_NAMESPACE>/ml_result.
+        self.result_publisher = shared_publisher()
         self.database_client = MongoDBClient(port=self.mongo_port)
         self.log_client = MongoDBClient(
             os.getenv("MIOS_ML_LOG_MONGO_HOST", "localhost"),
@@ -552,6 +555,18 @@ class Engine:
             "theta": trial.theta if trial.task_result.q_metric.success is True else ""
         }
         self.log_client.write("collective_learning_system", "jobs_results", doc)
+
+        self.result_publisher.publish({
+            "job_name": job_name,
+            "trial_count": trial.trial_number,
+            "theta": trial.theta,
+            "q_metric": trial.task_result.q_metric.to_dict(),
+            "t_0": trial.t_0,
+            "t_1": trial.t_1,
+            "t_delta": trial.t_delta,
+            "agent": trial.agent,
+            "external": trial.external
+        })
 
         if self.redisClient is not None:
             try: 

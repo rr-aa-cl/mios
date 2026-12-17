@@ -20,7 +20,7 @@ data:
 
   # ROS graph of this arm (per arm). Keeps the two arms' topics apart.
   ROS_DOMAIN_ID: "0"
-  NAMESPACE: "miosr.nuc3"
+  MIOS_ROS_NAMESPACE: miosr/nuc3
 
   # CPU of this arm's 1 kHz controller loop (per arm). Pin the interrupts of
   # this robot's network card to the same CPU on the PC (docker/host).

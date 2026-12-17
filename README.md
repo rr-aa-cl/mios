@@ -360,6 +360,38 @@ ROS_STATIC_PEERS  | namesapce
 
 Needs ROS 2 Jazzy with franka_msgs, for example inside the Control image.
 
+### Learning results of each trial
+
+The learning service publishes the result of every trial on
+`/<MIOS_ROS_NAMESPACE>/ml_result`, for example `/miosl/nuc3/ml_result`. The
+type is `std_msgs/msg/String`; the data is one JSON object per trial, the same
+data the learning service stores for the trial in MongoDB:
+
+```json
+{"trial_count": 3, "theta": {...}, "q_metric": {...}, "t_0": 1797487336.71, "t_1": 1797487345.02, "t_delta": 8.31, "agent": "miosl.nuc3", "external": false}
+```
+
+`t_0` and `t_1` are the start and end of the trial in Unix time (seconds),
+`t_delta` its duration. Infinity and NaN values are sent as `null`.
+
+The topic is reliable and keeps the last 100 results for subscribers that join
+late. Read it from another PC (only ROS 2 Jazzy is needed):
+
+```bash
+source /opt/ros/jazzy/setup.bash && ROS_DOMAIN_ID=0 ROS_STATIC_PEERS=10.180.68.124 ros2 topic echo --qos-durability transient_local --qos-reliability reliable /miosl/nuc3/ml_result
+```
+
+Set `MIOS_PUBLISH_ML_RESULT=false` in the arm's ConfigMap to turn it off.
+
+`python/examples/ml_result_monitor.py` prints each result as one JSON object
+per line, without the ROS message wrapper (`ros2 topic echo` always shows it
+as `data: '...'`), so the output can go to jq or a `.jsonl` file. `--pretty`
+indents it. It needs only ROS 2 Jazzy, no franka_msgs:
+
+```bash
+source /opt/ros/jazzy/setup.bash && ROS_DOMAIN_ID=0 python3 python/examples/ml_result_monitor.py --namespace miosr/nuc3 --robot-pc 10.180.68.124
+```
+
 ## Further reading
 
 - [ros2_ws/src/mios_ros2_control/README.md](ros2_ws/src/mios_ros2_control/README.md): the controllers, their modes and safety gates
